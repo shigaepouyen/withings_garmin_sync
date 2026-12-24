@@ -18,10 +18,34 @@ except ImportError:
 
 # --- CONFIGURATION PERSONNELLE ---
 BASE_DIR = Path(__file__).resolve().parent
-CLIENT_ID = "RETIRE"
-CLIENT_SECRET = "RETIRE"
+ENV_FILE = BASE_DIR / ".withings_garmin_sync.env"
 TOKEN_FILE = BASE_DIR / "last_refresh_token.txt"
-INITIAL_REFRESH_TOKEN = "RETIRE"
+
+
+def load_withings_env(path=ENV_FILE):
+    """Lit les variables WITHINGS_* du fichier de secrets.
+
+    Le lanceur shell les charge déjà ; ceci sert quand le serveur MCP ou
+    reauth_withings.py sont lancés directement. L'environnement garde la priorité.
+    """
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        name, separator, value = line.strip().partition("=")
+        if separator and name.startswith("WITHINGS_"):
+            os.environ.setdefault(name, value.strip().strip("\"'"))
+
+
+load_withings_env()
+CLIENT_ID = os.environ.get("WITHINGS_CLIENT_ID", "")
+CLIENT_SECRET = os.environ.get("WITHINGS_CLIENT_SECRET", "")
+
+
+def require_credentials():
+    if not CLIENT_ID or not CLIENT_SECRET:
+        raise RuntimeError(
+            "WITHINGS_CLIENT_ID et WITHINGS_CLIENT_SECRET requis dans .withings_garmin_sync.env"
+        )
 
 
 mcp = FastMCP("Withings") if FastMCP else None
@@ -48,11 +72,11 @@ def http_get_json(url, params, headers=None):
 
 
 def get_current_refresh_token():
-    """Récupère le dernier refresh_token sauvegardé ou utilise l'initial."""
+    """Récupère le dernier refresh_token sauvegardé."""
     if TOKEN_FILE.exists():
         with open(TOKEN_FILE, "r", encoding="utf-8") as file:
             return file.read().strip()
-    return INITIAL_REFRESH_TOKEN
+    raise RuntimeError("last_refresh_token.txt absent : lance reauth_withings.py")
 
 
 def save_refresh_token(token):
@@ -63,6 +87,7 @@ def save_refresh_token(token):
 
 def get_access_token():
     """Échange le refresh_token contre un access_token tout neuf."""
+    require_credentials()
     current_token = get_current_refresh_token()
     response = http_post_form(
         "https://wbsapi.withings.net/v2/oauth2",

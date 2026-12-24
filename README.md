@@ -42,6 +42,7 @@ pip install -r requirements.txt
 | `uninstall_withings_garmin_launchagent.sh` | Supprime le LaunchAgent |
 | `launchagents/com.jc.withings-garmin-sync.plist.template` | Template du LaunchAgent |
 | `requirements.txt` | Dépendances Python |
+| `reauth_withings.py` | Reconnecte Withings quand le jeton est refusé |
 | `.withings_garmin_sync.env.example` | Modèle pour le fichier de secrets |
 
 Fichiers **non versionnés** (voir `.gitignore`) :
@@ -58,28 +59,21 @@ Fichiers **non versionnés** (voir `.gitignore`) :
 pip install -r requirements.txt
 ```
 
-### 2. Récupérer le token Withings initial
-
-Obtenir un `refresh_token` Withings via OAuth et le placer dans :
-
-```bash
-echo "ton_refresh_token_initial" > last_refresh_token.txt
-```
-
-Le token est renouvelé automatiquement à chaque sync.
-
-### 3. Créer le fichier de secrets
+### 2. Créer le fichier de secrets
 
 ```bash
 cp .withings_garmin_sync.env.example .withings_garmin_sync.env
 ```
 
-Renseigner les credentials Garmin :
+Y renseigner les identifiants de l'application Withings ([tableau de bord](https://developer.withings.com/dashboard/)) et ceux de Garmin. Ce fichier est ignoré par Git.
+
+### 3. Connecter Withings
 
 ```bash
-GARMIN_EMAIL="ton@email.com"
-GARMIN_PASSWORD="ton_mot_de_passe"
+python3 reauth_withings.py --redirect-uri "<URL de redirection de l'app Withings>"
 ```
+
+Le script écrit le jeton dans `last_refresh_token.txt`, renouvelé ensuite à chaque synchro.
 
 ### 4. Premier login Garmin
 
@@ -159,6 +153,6 @@ Le dossier du projet **ne doit pas être dans `~/Documents`** — macOS restrein
 | Erreur | Cause probable | Solution |
 |---|---|---|
 | `can't open input file` | Projet dans `~/Documents`, restriction TCC | Déplacer hors de `~/Documents` |
-| `invalid refresh_token` | Token Withings expiré ou fichier absent | Renouveler via OAuth Withings |
+| `invalid refresh_token` | Token Withings expiré ou fichier absent | Relancer `reauth_withings.py` |
 | `Login SSO échoué` | Mauvais credentials ou MFA activé sur le compte Garmin | Vérifier `.withings_garmin_sync.env` |
 | `429 / Cloudflare` | Trop de tentatives de login SSO | Attendre quelques heures ; ne se produit qu'au tout premier login |
